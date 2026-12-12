@@ -11,7 +11,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import java.util.List;
 
 @Mod(VoltorbFlipSolver.MODID)
@@ -20,33 +20,58 @@ public final class VoltorbFlipSolver {
 
     @EventBusSubscriber(modid = MODID, value = Dist.CLIENT)
     public static final class ClientOverlay {
-        private static final int CELL = 32, BOARD_W = 256, BOARD_H = 192;
+        // Measured from the Voltorb Flip board in the user's screenshot at GUI scale 2.
+        private static final float BOARD_CENTER_X_OFFSET = 24.0f;
+        private static final float BOARD_CENTER_Y_OFFSET = -28.0f;
+        private static final float CELL_PITCH = 59.5f;
+        private static final float TILE_SIZE = 47.0f;
 
         @SubscribeEvent
-        public static void render(RenderGuiEvent.Post event) {
+        public static void render(ScreenEvent.Render.Post event) {
+            if (!(event.getScreen() instanceof VoltorbFlipScreen screen)) return;
+
             Minecraft mc = Minecraft.getInstance();
-            if (!(mc.screen instanceof VoltorbFlipScreen) || mc.getSingleplayerServer() == null || mc.player == null) return;
+            if (mc.getSingleplayerServer() == null || mc.player == null) return;
+
             try {
                 ServerPlayer sp = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
                 if (sp == null) return;
-                VoltorbFlipSession session = VoltorbFlipController.INSTANCE.getSession$cobblemonminigames_common(sp);
+
+                VoltorbFlipSession session =
+                        VoltorbFlipController.INSTANCE.getSession$cobblemonminigames_common(sp);
                 if (session == null || session.getGame() == null) return;
+
                 VoltorbFlipGame game = session.getGame();
                 List<Integer> values = game.getValues();
                 if (!game.getActive() || values == null || values.size() != 25) return;
-                float scale = Math.min((float) mc.getWindow().getGuiScaledWidth() / BOARD_W, (float) mc.getWindow().getGuiScaledHeight() / BOARD_H);
-                float left = (mc.getWindow().getGuiScaledWidth() - BOARD_W * scale) / 2.0f;
-                float top = (mc.getWindow().getGuiScaledHeight() - BOARD_H * scale) / 2.0f;
+
                 GuiGraphics g = event.getGuiGraphics();
+                float centerX = screen.width / 2.0f + BOARD_CENTER_X_OFFSET;
+                float centerY = screen.height / 2.0f + BOARD_CENTER_Y_OFFSET;
+
                 for (int i = 0; i < 25; i++) {
-                    int value = values.get(i), col = i % 5, row = i / 5;
-                    int x = Math.round(left + col * CELL * scale), y = Math.round(top + row * CELL * scale);
-                    int size = Math.max(1, Math.round(CELL * scale));
-                    g.fill(x + 2, y + 2, x + size - 2, y + size - 2, value == 0 ? 0x88FF2020 : 0x8830D878);
+                    int value = values.get(i);
+                    int col = i % 5;
+                    int row = i / 5;
+
+                    float tileCenterX = centerX + (col - 2) * CELL_PITCH;
+                    float tileCenterY = centerY + (row - 2) * CELL_PITCH;
+                    int left = Math.round(tileCenterX - TILE_SIZE / 2.0f);
+                    int top = Math.round(tileCenterY - TILE_SIZE / 2.0f);
+                    int right = Math.round(tileCenterX + TILE_SIZE / 2.0f);
+                    int bottom = Math.round(tileCenterY + TILE_SIZE / 2.0f);
+
+                    int color = value == 0 ? 0x88FF2020 : 0x8830D878;
                     String label = value == 0 ? "V" : Integer.toString(value);
-                    g.drawString(mc.font, label, x + (size - mc.font.width(label)) / 2, y + (size - 8) / 2, value == 0 ? 0xFFFF5555 : 0xFFFFFFFF, true);
+                    int textColor = value == 0 ? 0xFFFF5555 : 0xFFFFFFFF;
+
+                    g.fill(left, top, right, bottom, color);
+                    g.drawCenteredString(mc.font, label,
+                            Math.round(tileCenterX), Math.round(tileCenterY - 4.0f), textColor);
                 }
-            } catch (Throwable ignored) { }
+            } catch (Exception e) {
+                // Avoid breaking the minigame screen if its session is temporarily unavailable.
+            }
         }
     }
 }
