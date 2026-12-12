@@ -19,7 +19,8 @@ jobs:
       - name: Download Cobblemon MiniGames 4.4.0 dependency
         run: |
           mkdir -p libs
-          curl -fL 'https://www.curseforge.com/api/v1/mods/1296571/files/7444995/download' -o libs/cobblemonminigames-neoforge-4.4.0-cobblemon1.8.0.jar
+          curl --fail --location --retry 3 'https://www.curseforge.com/api/v1/mods/1538074/files/9826832/download' -o libs/cobblemonminigames-neoforge-4.4.0-cobblemon1.8.0.jar
+          test -s libs/cobblemonminigames-neoforge-4.4.0-cobblemon1.8.0.jar
       - name: Build
         run: gradle build --no-daemon
       - uses: actions/upload-artifact@v4
