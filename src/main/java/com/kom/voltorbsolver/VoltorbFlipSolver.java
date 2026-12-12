@@ -10,18 +10,18 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
-import net.neoforged.neoforge.common.NeoForge;
 import java.util.List;
 
 @Mod(VoltorbFlipSolver.MODID)
 public final class VoltorbFlipSolver {
     public static final String MODID = "voltorbflipsolver";
-    public VoltorbFlipSolver() { NeoForge.EVENT_BUS.register(this); }
 
-    @Mod.EventBusSubscriber(modid = MODID, value = Dist.CLIENT)
+    @EventBusSubscriber(modid = MODID, value = Dist.CLIENT)
     public static final class ClientOverlay {
         private static final int CELL = 32, BOARD_W = 256, BOARD_H = 192;
+
         @SubscribeEvent
         public static void render(RenderGuiEvent.Post event) {
             Minecraft mc = Minecraft.getInstance();
