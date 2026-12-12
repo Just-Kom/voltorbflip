@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+[[mods]]
+modId="voltorbflipsolver"
+version="1.0.0"
+displayName="Voltorb Flip Solver"
+description="""Shows actual hidden Voltorb Flip tile values as colored overlays. Requires Cobblemon MiniGames 4.4.0."""
+[[dependencies.voltorbflipsolver]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.200,)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.voltorbflipsolver]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.voltorbflipsolver]]
+modId="cobblemonminigames"
+type="required"
+versionRange="[4.4.0,4.5.0)"
+ordering="AFTER"
+side="BOTH"
