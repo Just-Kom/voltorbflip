@@ -1,0 +1,9 @@
+{
+  "key.categories.voltorbflipsolver": "Voltorb Flip Solver",
+  "key.voltorbflipsolver.toggle_auto_flip": "Toggle Auto-Flip",
+  "config.voltorbflipsolver.show_overlay": "Show tile overlay",
+  "config.voltorbflipsolver.auto_flip_enabled": "Enable Auto-Flip",
+  "config.voltorbflipsolver.flip_twos": "Automatically flip 2s",
+  "config.voltorbflipsolver.flip_threes": "Automatically flip 3s",
+  "config.voltorbflipsolver.flip_delay_ms": "Delay between flips (ms)"
+}
