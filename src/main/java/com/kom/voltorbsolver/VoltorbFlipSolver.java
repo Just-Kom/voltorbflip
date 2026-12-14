@@ -86,11 +86,13 @@ public final class VoltorbFlipSolver {
     public static final class ClientOverlay {
         private static final Field VIEWPORT_FIELD = findViewportField();
         private static final Method SEND_METHOD = findSendMethod();
+        private static final Field PHASE_FIELD = findPhaseField();
 
-        private static boolean toggleRequested;
-        private static boolean autoFlipRunning;
+        // This is a persistent mode toggle, not a per-board start/stop switch.
+        private static boolean autoFlipEnabled;
         private static long nextFlipAt;
         private static int autoFlipBoardId = -1;
+        private static int continuedBoardId = -1;
 
         private static Field findViewportField() {
             try {
@@ -112,6 +114,16 @@ public final class VoltorbFlipSolver {
             }
         }
 
+        private static Field findPhaseField() {
+            try {
+                Field field = VoltorbFlipScreen.class.getDeclaredField("phase");
+                field.setAccessible(true);
+                return field;
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
+
         @SubscribeEvent
         public static void onKeyInput(InputEvent.Key event) {
             Minecraft mc = Minecraft.getInstance();
@@ -120,8 +132,6 @@ public final class VoltorbFlipSolver {
                 return;
             }
 
-            // The minigame screen consumes otherwise-unhandled key presses itself.
-            // Listen to the raw key event so the configurable key works while the board is open.
             if (AutoFlipKeybind.TOGGLE.matches(event.getKey(), event.getScanCode())) {
                 toggleRequested = true;
             }
@@ -130,67 +140,70 @@ public final class VoltorbFlipSolver {
         @SubscribeEvent
         public static void clientTick(ClientTickEvent.Post event) {
             Minecraft mc = Minecraft.getInstance();
-            if (!(mc.screen instanceof VoltorbFlipScreen screen) || mc.getSingleplayerServer() == null || mc.player == null) {
+            if (!(mc.screen instanceof VoltorbFlipScreen screen)
+                    || mc.getSingleplayerServer() == null || mc.player == null) {
+                // Keep the mode enabled when leaving a board. It will resume on the next board.
+                autoFlipBoardId = -1;
+                continuedBoardId = -1;
                 toggleRequested = false;
-                stopAutoFlip();
                 return;
             }
 
             if (toggleRequested) {
                 toggleRequested = false;
                 if (!SolverConfig.AUTO_FLIP_ENABLED.get()) {
-                    stopAutoFlip();
+                    autoFlipEnabled = false;
                     mc.player.displayClientMessage(Component.literal("Auto-Flip is disabled in the mod config."), true);
-                } else if (autoFlipRunning) {
-                    stopAutoFlip();
-                    mc.player.displayClientMessage(Component.literal("Auto-Flip stopped."), true);
                 } else {
-                    ServerPlayer sp = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
-                    VoltorbFlipSession session = sp == null ? null
-                            : VoltorbFlipController.INSTANCE.getSession$cobblemonminigames_common(sp);
-                    if (session != null && session.getScreenOpen()
-                            && session.getGame() != null && session.getGame().getActive()) {
-                        autoFlipBoardId = session.getGame().getBoardId();
-                        autoFlipRunning = true;
-                        nextFlipAt = System.currentTimeMillis();
-                        mc.player.displayClientMessage(Component.literal("Auto-Flip started."), true);
-                    } else {
-                        mc.player.displayClientMessage(Component.literal("Auto-Flip: no active Voltorb Flip board was found."), true);
-                    }
+                    autoFlipEnabled = !autoFlipEnabled;
+                    autoFlipBoardId = -1;
+                    continuedBoardId = -1;
+                    mc.player.displayClientMessage(
+                            Component.literal(autoFlipEnabled
+                                    ? "Auto-Flip enabled. It will keep running on new boards."
+                                    : "Auto-Flip disabled."), true);
                 }
             }
 
-            if (!autoFlipRunning || System.currentTimeMillis() < nextFlipAt) return;
+            if (!autoFlipEnabled || !SolverConfig.AUTO_FLIP_ENABLED.get()
+                    || System.currentTimeMillis() < nextFlipAt) return;
 
             try {
                 ServerPlayer sp = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
-                if (sp == null) {
-                    stopAutoFlip();
-                    mc.player.displayClientMessage(Component.literal("Auto-Flip stopped: player session unavailable."), true);
-                    return;
-                }
+                if (sp == null) return;
 
                 VoltorbFlipSession session =
                         VoltorbFlipController.INSTANCE.getSession$cobblemonminigames_common(sp);
-                if (session == null || !session.getScreenOpen() || session.getGame() == null) {
-                    stopAutoFlip();
-                    mc.player.displayClientMessage(Component.literal("Auto-Flip stopped: game session closed."), true);
+                if (session == null || !session.getScreenOpen() || session.getGame() == null) return;
+
+                VoltorbFlipGame game = session.getGame();
+                if (!game.getActive()) return;
+
+                int boardId = game.getBoardId();
+                if (boardId != autoFlipBoardId) {
+                    autoFlipBoardId = boardId;
+                    continuedBoardId = -1;
+                    nextFlipAt = System.currentTimeMillis() + SolverConfig.FLIP_DELAY_MS.get();
+                }
+
+                // Phase 1 is the cleared-board result dialog. Its first action is Continue
+                // (action 0); the second is Close (action 8). Send the same action the
+                // dialog's Continue button invokes, but only once for this board.
+                int phase = PHASE_FIELD.getInt(screen);
+                if (phase == 1 && continuedBoardId != boardId) {
+                    SEND_METHOD.invoke(screen, 0, -1);
+                    continuedBoardId = boardId;
+                    nextFlipAt = System.currentTimeMillis() + SolverConfig.FLIP_DELAY_MS.get();
                     return;
                 }
 
-                VoltorbFlipGame game = session.getGame();
-                if (!game.getActive() || game.getBoardId() != autoFlipBoardId) {
-                    stopAutoFlip();
-                    mc.player.displayClientMessage(Component.literal("Auto-Flip stopped: board changed."), true);
-                    return;
-                }
+                // Do not try to flip tiles while a result dialog is being displayed.
+                if (phase != 0) return;
 
                 List<Integer> hiddenValues = game.getValues();
                 List<Integer> publicValues = game.getPublicValues();
                 if (hiddenValues == null || publicValues == null
                         || hiddenValues.size() != 25 || publicValues.size() != 25) {
-                    stopAutoFlip();
-                    mc.player.displayClientMessage(Component.literal("Auto-Flip stopped: board data was invalid."), true);
                     return;
                 }
 
@@ -199,33 +212,27 @@ public final class VoltorbFlipSolver {
                     boolean target = (value == 2 && SolverConfig.FLIP_TWOS.get())
                             || (value == 3 && SolverConfig.FLIP_THREES.get());
                     if (target && publicValues.get(index) == -1) {
-                        // CONFIRM with a tile index is the same action the screen sends
-                        // when the player clicks a tile. SELECT_CARD only edits the memo cursor.
                         SEND_METHOD.invoke(screen, VoltorbFlipActions.CONFIRM, index);
                         nextFlipAt = System.currentTimeMillis() + SolverConfig.FLIP_DELAY_MS.get();
                         return;
                     }
                 }
 
-                stopAutoFlip();
-                mc.player.displayClientMessage(Component.literal("Auto-Flip finished."), true);
+                // No more configured 2/3 tiles remain. Wait for the game to show its
+                // result dialog; the next tick will auto-continue if the board was cleared.
+                nextFlipAt = System.currentTimeMillis() + 250L;
             } catch (InvocationTargetException e) {
-                stopAutoFlip();
+                autoFlipEnabled = false;
                 Throwable cause = e.getCause() == null ? e : e.getCause();
                 mc.player.displayClientMessage(
-                        Component.literal("Auto-Flip failed: " + cause.getClass().getSimpleName()
+                        Component.literal("Auto-Flip disabled after an error: " + cause.getClass().getSimpleName()
                                 + (cause.getMessage() == null ? "" : " - " + cause.getMessage())), true);
             } catch (ReflectiveOperationException | RuntimeException e) {
-                stopAutoFlip();
+                autoFlipEnabled = false;
                 mc.player.displayClientMessage(
-                        Component.literal("Auto-Flip failed: " + e.getClass().getSimpleName()
+                        Component.literal("Auto-Flip disabled after an error: " + e.getClass().getSimpleName()
                                 + (e.getMessage() == null ? "" : " - " + e.getMessage())), true);
             }
-        }
-
-        private static void stopAutoFlip() {
-            autoFlipRunning = false;
-            autoFlipBoardId = -1;
         }
 
         @SubscribeEvent
