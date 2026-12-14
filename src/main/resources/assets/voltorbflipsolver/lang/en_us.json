@@ -1,0 +1,8 @@
+{
+  "key.voltorbflipsolver.toggle_auto_flip": "Toggle Auto-Flip",
+  "key.categories.voltorbflipsolver": "Voltorb Flip Solver",
+  "voltorbflipsolver.configuration.show_overlay": "Show value overlay",
+  "voltorbflipsolver.configuration.flip_twos": "Flip 2s",
+  "voltorbflipsolver.configuration.flip_threes": "Flip 3s",
+  "voltorbflipsolver.configuration.auto_flip_delay_ticks": "Delay between flips (ticks)"
+}
