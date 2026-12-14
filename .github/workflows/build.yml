@@ -2,6 +2,8 @@ name: Build Voltorb Flip Solver
 on:
   push:
     branches: [ main, feature/1.1.0-auto-flip-config ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 permissions:
   contents: read
