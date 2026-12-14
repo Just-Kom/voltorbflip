@@ -26,3 +26,5 @@ Build with JDK 21 and Gradle 8.8+. The exact Cobblemon MiniGames 4.4.0 JAR is re
 Install build/libs/voltorbflipsolver-1.1.0.jar alongside Cobblemon MiniGames in your NeoForge 1.21.1 mods folder.
 
 Auto-Flip is designed for singleplayer because the solver reads the integrated server's hidden board values.
+
+The Auto-Flip toggle is a client key mapping and can be changed in Controls.
