@@ -22,6 +22,7 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.DistExecutor;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.lwjgl.glfw.GLFW;
@@ -36,7 +37,8 @@ public final class VoltorbFlipSolver {
 
     public VoltorbFlipSolver(ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT, SolverConfig.SPEC);
-        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+        DistExecutor.safeRunWhenOn(Dist.CLIENT, () -> () ->
+                container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new));
     }
 
     public static final class SolverConfig {
