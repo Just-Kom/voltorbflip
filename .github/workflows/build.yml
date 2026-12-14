@@ -1,7 +1,7 @@
 name: Build Voltorb Flip Solver
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/1.1.0-auto-flip-config ]
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,5 +25,5 @@ jobs:
         run: gradle build --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: voltorbflipsolver-1.0.0
-          path: build/libs/voltorbflipsolver-1.0.0.jar
+          name: voltorbflipsolver-1.1.0
+          path: build/libs/voltorbflipsolver-1.1.0.jar
