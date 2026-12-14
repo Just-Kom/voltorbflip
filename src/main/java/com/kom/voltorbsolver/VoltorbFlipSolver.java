@@ -7,6 +7,7 @@ import com.barto.cobblemonminigames.games.voltorbflip.VoltorbFlipGame;
 import com.barto.cobblemonminigames.games.voltorbflip.VoltorbFlipSession;
 import com.barto.cobblemonminigames.games.voltorbflip.VoltorbFlipScreen;
 import net.minecraft.client.KeyMapping;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -18,7 +19,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.fml.ModContainer;
@@ -252,6 +252,7 @@ public final class VoltorbFlipSolver {
     public static final class AutoFlipKeybind {
         private static final KeyMapping TOGGLE = new KeyMapping(
                 "key.voltorbflipsolver.toggle_auto_flip",
+                InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_O,
                 "key.categories.voltorbflipsolver"
         );
