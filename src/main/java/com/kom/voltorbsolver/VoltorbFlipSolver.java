@@ -89,6 +89,7 @@ public final class VoltorbFlipSolver {
         private static final Field PHASE_FIELD = findPhaseField();
 
         // This is a persistent mode toggle, not a per-board start/stop switch.
+        private static boolean toggleRequested;
         private static boolean autoFlipEnabled;
         private static long nextFlipAt;
         private static int autoFlipBoardId = -1;
