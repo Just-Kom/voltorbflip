@@ -6,6 +6,7 @@ import com.barto.cobblemonminigames.games.voltorbflip.VoltorbFlipGame;
 import com.barto.cobblemonminigames.games.voltorbflip.VoltorbFlipSession;
 import com.barto.cobblemonminigames.games.voltorbflip.VoltorbFlipScreen;
 import net.minecraft.client.KeyMapping;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.server.MinecraftServer;
@@ -40,6 +41,7 @@ public final class VoltorbFlipSolver {
     public static final class ClientBindings {
         public static final KeyMapping TOGGLE_AUTO_FLIP = new KeyMapping(
                 "key.voltorbflipsolver.toggle_auto_flip",
+                InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_G,
                 "key.categories.voltorbflipsolver"
         );
