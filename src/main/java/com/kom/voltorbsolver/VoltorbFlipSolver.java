@@ -178,18 +178,10 @@ public final class VoltorbFlipSolver {
                 if (session == null || !session.getScreenOpen() || session.getGame() == null) return;
 
                 VoltorbFlipGame game = session.getGame();
-                if (!game.getActive()) return;
-
                 int boardId = game.getBoardId();
-                if (boardId != autoFlipBoardId) {
-                    autoFlipBoardId = boardId;
-                    continuedBoardId = -1;
-                    nextFlipAt = System.currentTimeMillis() + SolverConfig.FLIP_DELAY_MS.get();
-                }
 
-                // Phase 1 is the cleared-board result dialog. Its first action is Continue
-                // (action 0); the second is Close (action 8). Send the same action the
-                // dialog's Continue button invokes, but only once for this board.
+                // A cleared board is no longer "active" in the game model, but its
+                // result dialog remains open. Handle Continue before checking getActive().
                 int phase = PHASE_FIELD.getInt(screen);
                 if (phase == 1 && continuedBoardId != boardId) {
                     SEND_METHOD.invoke(screen, 0, -1);
@@ -199,7 +191,13 @@ public final class VoltorbFlipSolver {
                 }
 
                 // Do not try to flip tiles while a result dialog is being displayed.
-                if (phase != 0) return;
+                if (phase != 0 || !game.getActive()) return;
+
+                if (boardId != autoFlipBoardId) {
+                    autoFlipBoardId = boardId;
+                    continuedBoardId = -1;
+                    nextFlipAt = System.currentTimeMillis() + SolverConfig.FLIP_DELAY_MS.get();
+                }
 
                 List<Integer> hiddenValues = game.getValues();
                 List<Integer> publicValues = game.getPublicValues();
