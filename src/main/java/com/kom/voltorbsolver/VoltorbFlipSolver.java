@@ -17,6 +17,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
@@ -27,6 +28,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.List;
 
@@ -59,7 +61,7 @@ public final class VoltorbFlipSolver {
 
             BUILDER.push("autoFlip");
             AUTO_FLIP_ENABLED = BUILDER
-                    .comment("Allow Auto-Flip to be started with the O key while a Voltorb Flip board is open.")
+                    .comment("Allow Auto-Flip to be started with the configured toggle key while a Voltorb Flip board is open.")
                     .translation("config.voltorbflipsolver.auto_flip_enabled")
                     .define("autoFlipEnabled", true);
             FLIP_TWOS = BUILDER
@@ -85,6 +87,7 @@ public final class VoltorbFlipSolver {
         private static final Field VIEWPORT_FIELD = findViewportField();
         private static final Method SEND_METHOD = findSendMethod();
 
+        private static boolean toggleRequested;
         private static boolean autoFlipRunning;
         private static long nextFlipAt;
         private static int autoFlipBoardId = -1;
@@ -110,14 +113,31 @@ public final class VoltorbFlipSolver {
         }
 
         @SubscribeEvent
+        public static void onKeyInput(InputEvent.Key event) {
+            Minecraft mc = Minecraft.getInstance();
+            if (event.getAction() != GLFW.GLFW_PRESS
+                    || !(mc.screen instanceof VoltorbFlipScreen)) {
+                return;
+            }
+
+            // The minigame screen consumes otherwise-unhandled key presses itself.
+            // Listen to the raw key event so the configurable key works while the board is open.
+            if (AutoFlipKeybind.TOGGLE.matches(event.getKey(), event.getScanCode())) {
+                toggleRequested = true;
+            }
+        }
+
+        @SubscribeEvent
         public static void clientTick(ClientTickEvent.Post event) {
             Minecraft mc = Minecraft.getInstance();
             if (!(mc.screen instanceof VoltorbFlipScreen screen) || mc.getSingleplayerServer() == null || mc.player == null) {
+                toggleRequested = false;
                 stopAutoFlip();
                 return;
             }
 
-            if (AutoFlipKeybind.TOGGLE.consumeClick()) {
+            if (toggleRequested) {
+                toggleRequested = false;
                 if (!SolverConfig.AUTO_FLIP_ENABLED.get()) {
                     stopAutoFlip();
                     mc.player.displayClientMessage(Component.literal("Auto-Flip is disabled in the mod config."), true);
@@ -128,11 +148,14 @@ public final class VoltorbFlipSolver {
                     ServerPlayer sp = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
                     VoltorbFlipSession session = sp == null ? null
                             : VoltorbFlipController.INSTANCE.getSession$cobblemonminigames_common(sp);
-                    if (session != null && session.getGame() != null && session.getGame().getActive()) {
+                    if (session != null && session.getScreenOpen()
+                            && session.getGame() != null && session.getGame().getActive()) {
                         autoFlipBoardId = session.getGame().getBoardId();
                         autoFlipRunning = true;
                         nextFlipAt = System.currentTimeMillis();
                         mc.player.displayClientMessage(Component.literal("Auto-Flip started."), true);
+                    } else {
+                        mc.player.displayClientMessage(Component.literal("Auto-Flip: no active Voltorb Flip board was found."), true);
                     }
                 }
             }
@@ -143,6 +166,7 @@ public final class VoltorbFlipSolver {
                 ServerPlayer sp = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
                 if (sp == null) {
                     stopAutoFlip();
+                    mc.player.displayClientMessage(Component.literal("Auto-Flip stopped: player session unavailable."), true);
                     return;
                 }
 
@@ -150,12 +174,14 @@ public final class VoltorbFlipSolver {
                         VoltorbFlipController.INSTANCE.getSession$cobblemonminigames_common(sp);
                 if (session == null || !session.getScreenOpen() || session.getGame() == null) {
                     stopAutoFlip();
+                    mc.player.displayClientMessage(Component.literal("Auto-Flip stopped: game session closed."), true);
                     return;
                 }
 
                 VoltorbFlipGame game = session.getGame();
                 if (!game.getActive() || game.getBoardId() != autoFlipBoardId) {
                     stopAutoFlip();
+                    mc.player.displayClientMessage(Component.literal("Auto-Flip stopped: board changed."), true);
                     return;
                 }
 
@@ -164,6 +190,7 @@ public final class VoltorbFlipSolver {
                 if (hiddenValues == null || publicValues == null
                         || hiddenValues.size() != 25 || publicValues.size() != 25) {
                     stopAutoFlip();
+                    mc.player.displayClientMessage(Component.literal("Auto-Flip stopped: board data was invalid."), true);
                     return;
                 }
 
@@ -172,9 +199,9 @@ public final class VoltorbFlipSolver {
                     boolean target = (value == 2 && SolverConfig.FLIP_TWOS.get())
                             || (value == 3 && SolverConfig.FLIP_THREES.get());
                     if (target && publicValues.get(index) == -1) {
-                        // Use the minigame's own SELECT_CARD action and tile index.
-                        // This avoids screen-coordinate assumptions and never targets 0s or 1s.
-                        SEND_METHOD.invoke(screen, VoltorbFlipActions.SELECT_CARD, index);
+                        // CONFIRM with a tile index is the same action the screen sends
+                        // when the player clicks a tile. SELECT_CARD only edits the memo cursor.
+                        SEND_METHOD.invoke(screen, VoltorbFlipActions.CONFIRM, index);
                         nextFlipAt = System.currentTimeMillis() + SolverConfig.FLIP_DELAY_MS.get();
                         return;
                     }
@@ -182,8 +209,17 @@ public final class VoltorbFlipSolver {
 
                 stopAutoFlip();
                 mc.player.displayClientMessage(Component.literal("Auto-Flip finished."), true);
-            } catch (ReflectiveOperationException | RuntimeException ignored) {
+            } catch (InvocationTargetException e) {
                 stopAutoFlip();
+                Throwable cause = e.getCause() == null ? e : e.getCause();
+                mc.player.displayClientMessage(
+                        Component.literal("Auto-Flip failed: " + cause.getClass().getSimpleName()
+                                + (cause.getMessage() == null ? "" : " - " + cause.getMessage())), true);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                stopAutoFlip();
+                mc.player.displayClientMessage(
+                        Component.literal("Auto-Flip failed: " + e.getClass().getSimpleName()
+                                + (e.getMessage() == null ? "" : " - " + e.getMessage())), true);
             }
         }
 
