@@ -23,6 +23,16 @@ jobs:
           mkdir -p libs
           curl --fail --location --retry 3 'https://www.curseforge.com/api/v1/mods/1538074/files/9826832/download' -o libs/cobblemonminigames-neoforge-4.4.0-cobblemon1.8.0.jar
           test -s libs/cobblemonminigames-neoforge-4.4.0-cobblemon1.8.0.jar
+      - name: Inspect Voltorb Flip dependency API
+        run: |
+          JAR=libs/cobblemonminigames-neoforge-4.4.0-cobblemon1.8.0.jar
+          jar tf "$JAR" | grep 'games/voltorbflip/.*class'
+          for C in VoltorbFlipActions VoltorbFlipScreen VoltorbFlipGame VoltorbFlipSession; do
+            echo "===== $C ====="
+            javap -classpath "$JAR" -p -constants "com.barto.cobblemonminigames.games.voltorbflip.$C" || true
+          done
+          echo "===== nested Voltorb screen classes ====="
+          jar tf "$JAR" | grep 'VoltorbFlip.*class'
       - name: Build
         run: gradle build --no-daemon
       - uses: actions/upload-artifact@v4
